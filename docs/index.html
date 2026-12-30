@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="Seguimiento AIS de cuatro ferris del Río de la Plata.">
+  <title>Capiradar</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="./assets/icon.svg" alt="" width="42" height="42"><div><h1>Capiradar</h1><p>Río de la Plata</p></div></div>
+    <button id="providerButton" class="icon-button" aria-label="Cambiar proveedor AIS" title="Proveedor AIS">
+      <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8 16a6 6 0 0 1 0-8m8 0a6 6 0 0 1 0 8M4.5 19.5a10.6 10.6 0 0 1 0-15m15 0a10.6 10.6 0 0 1 0 15"/></svg>
+    </button>
+    <button id="settingsButton" class="icon-button" aria-label="Configuración" title="Configuración">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12l2-1-1-3-2 .2-1.3-1.4.2-2-3-1-1 2h-2l-1-2-3 1 .2 2L6 8.2 4 8l-1 3 2 1v1l-2 1 1 3 2-.2 1.3 1.4-.2 2 3 1 1-2h2l1 2 3-1-.2-2L18 16.8l2 .2 1-3-2-1z"/></svg>
+    </button>
+  </header>
+  <div class="connection" role="status"><span id="signal" class="signal"></span><span id="status">Iniciando…</span><button id="refreshButton" class="small-button" aria-label="Actualizar posiciones">Actualizar</button></div>
+  <main class="dashboard">
+    <section class="map-panel" aria-label="Mapa del Río de la Plata">
+      <div id="map"></div>
+      <div id="mapError" class="map-message" hidden>El mapa no está disponible. Podés consultar los datos de cada barco en la lista.</div>
+      <button class="map-reset" id="resetMap" title="Centrar el Río de la Plata" aria-label="Centrar mapa">⌖</button>
+      <div class="map-credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openwaters.io/ais/" target="_blank" rel="noopener">Open Waters AIS</a></div>
+    </section>
+    <section class="fleet-panel">
+      <div class="fleet-heading"><h2>Embarcaciones</h2><span id="fleetCount" class="muted">0 de 4 con señal</span></div>
+      <div id="fleet" class="fleet"></div>
+      <p class="footnote">Información AIS de última recepción. No utilizar para navegación ni seguridad marítima.</p>
+    </section>
+  </main>
+  <nav class="bottom"><button id="historyButton"><span aria-hidden="true">◷</span> Historial</button><button id="scheduleButton"><span aria-hidden="true">▤</span> Horarios</button><button id="installButton" hidden>Instalar</button></nav>
+  <dialog id="setupDialog"><form id="setupForm" method="dialog">
+    <div class="dialog-head"><img src="./assets/icon.svg" width="48" height="48" alt=""><div><h2>Conexión AIS</h2><p>Elegí la fuente de posiciones.</p></div></div>
+    <fieldset>
+      <legend>Proveedor</legend>
+      <label class="option"><input type="radio" name="provider" value="open" checked><span><strong>Open Waters AIS</strong><small>Acceso anónimo gratuito · recomendado</small></span></label>
+      <label class="option"><input type="radio" name="provider" value="hub"><span><strong>AISHub</strong><small>Clave personal · CORS no confirmado</small></span></label>
+      <label class="option"><input type="radio" name="provider" value="stream"><span><strong>AISStream</strong><small>Servicio discontinuado · no operativo</small></span></label>
+    </fieldset>
+    <div id="hubSettings" hidden><label for="hubKey">Clave API personal AISHub</label><input id="hubKey" type="password" autocomplete="off" spellcheck="false" placeholder="Tu propia clave"><p class="muted">La clave se mantiene únicamente en memoria durante esta sesión. Se envía solo a AISHub. La conexión puede ser bloqueada por CORS; no se usarán proxies externos.</p></div>
+    <p id="providerHelp" class="notice">No necesita cuenta ni clave. La cobertura depende de la red receptora.</p>
+    <div class="dialog-actions"><button type="button" id="cancelSetup" class="secondary">Cancelar</button><button id="saveSetup" class="primary" type="submit">Conectar</button></div>
+  </form></dialog>
+  <dialog id="settingsDialog"><div class="dialog-head"><h2>Configuración</h2><button class="close" data-close="settingsDialog" aria-label="Cerrar">×</button></div>
+    <label class="setting-row">Modo oscuro <input id="darkToggle" type="checkbox" checked></label>
+    <button id="changeProvider" class="wide secondary">Cambiar proveedor AIS</button>
+    <button id="clearHistory" class="wide secondary">Borrar historial local</button>
+    <p class="muted">Las posiciones y horarios se guardan en este navegador. La app actualiza mientras está abierta; no requiere servidor propio.</p>
+    <p class="muted"><a href="https://openwaters.io/ais/faq/license/" target="_blank" rel="noopener">Licencias de Open Waters</a> · <a href="https://www.aishub.net/terms" target="_blank" rel="noopener">AISHub</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Informar error de mapa</a></p>
+  </dialog>
+  <dialog id="historyDialog"><div class="dialog-head"><h2>Historial local</h2><button class="close" data-close="historyDialog" aria-label="Cerrar">×</button></div>
+    <label for="historyShip">Embarcación</label><select id="historyShip"></select>
+    <button id="showTrack" class="wide secondary">Ver recorrido en el mapa</button>
+    <div id="historyContent"></div>
+  </dialog>
+  <dialog id="scheduleDialog"><div class="dialog-head"><h2>Horarios</h2><button class="close" data-close="scheduleDialog" aria-label="Cerrar">×</button></div>
+    <a href="https://www.coloniaexpress.com/es/ar/mas-informacion/horarios-y-rutas/" target="_blank" rel="noopener" class="official-link">Consultar horarios oficiales ↗</a>
+    <p class="muted">Cargá manualmente una salida publicada. La asociación del barco y la demora son estimaciones.</p>
+    <form id="scheduleForm"><label>Fecha <input id="scheduleDate" required type="date"></label><label>Salida <input id="scheduleTime" required type="time"></label><label>Origen <select id="scheduleOrigin"><option value="ba">Buenos Aires</option><option value="col">Colonia</option></select></label><button type="submit" class="primary wide">Agregar salida</button></form>
+    <div id="schedules"></div>
+  </dialog>
+  <noscript>Capiradar requiere JavaScript para consultar el AIS.</noscript>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

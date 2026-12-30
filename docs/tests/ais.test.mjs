@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseOpen,parseHub,isStale,state,eta,portEvent,PORTS,trackSegments,distanceKm} from '../ais.mjs';
+const stamp='2026-01-01T10:00:00Z';
+const row={geometry:{coordinates:[-58.2,-34.5]},properties:{mmsi:770576510,sog:25,cog:90,heading:511,position_at:stamp,seen:'2026-01-01T11:00:00Z',source:'aishub'}};
+test('uses true AIS position time, ignores undefined headings',()=>{const [f]=parseOpen({features:[row],attribution:{aishub:'AISHub credit'}});assert.equal(f.time,Date.parse(stamp));assert.equal(f.heading,null);assert.ok(Math.abs(f.speed*1.852-46.3)<0.0001);assert.equal(f.credit,'AISHub credit');});
+test('rejects foreign ships, invalid coordinates and missing timestamps',()=>{assert.equal(parseOpen({features:[{...row,properties:{...row.properties,mmsi:123}},{...row,geometry:{coordinates:[null,-34.5]}},{...row,properties:{...row.properties,position_at:null}}]}).length,0)});
+test('AISHub parsing and AIS sentinel values',()=>{const [f]=parseHub([{ERROR:false},[{MMSI:770576510,LATITUDE:-34.5,LONGITUDE:-58.2,TIME:'2026-01-01 10:00:00 GMT',SOG:102.3,COG:360,HEADING:511}]]);assert.equal(f.speed,null);assert.equal(f.course,null);assert.equal(f.heading,null);assert.equal(f.time,Date.parse(stamp))});
+test('stale data never yields ETA',()=>{const [f]=parseOpen({features:[row]});const now=f.time+300000;assert.equal(isStale(f,now),true);assert.equal(state(f,now),'Desactualizado');assert.equal(eta(f,now),null)});
+test('detects departure only with continuous reception',()=>{const now=Date.now();const p={mmsi:770576510,provider:'open',lat:PORTS.ba.lat,lon:PORTS.ba.lon,speed:2,time:now-60000};const f={...p,lon:p.lon+.03,time:now};assert.match(portEvent(p,f,now).name,/Salida/);assert.equal(portEvent({...p,time:now-400000},f,now),null);assert.equal(portEvent({...p,provider:'hub'},f,now),null);});
+test('route history does not interpolate coverage gaps',()=>{const t=Date.now(),f={provider:'open',lat:-34.5,lon:-58};assert.equal(trackSegments([{...f,time:t},{...f,time:t+60000},{...f,time:t+500000},{...f,time:t+560000}]).length,2)});
+test('distance symmetry',()=>{const a=PORTS.ba,b=PORTS.col;assert.ok(Math.abs(distanceKm(a.lat,a.lon,b.lat,b.lon)-distanceKm(b.lat,b.lon,a.lat,a.lon))<.0001)});
